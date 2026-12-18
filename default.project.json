@@ -1,0 +1,7 @@
+{
+  "name": "blox-fruit-hub",
+  "tree": {
+    "$className": "Folder",
+    "src": { "$path": "src" }
+  }
+}
