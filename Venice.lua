@@ -661,14 +661,6 @@ end)
 task.spawn(function()
 	while task.wait(1) do
 		if Flags.ESP then
-			for _, p in ipairs(c:GetDescendants()) do
-		if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
-	end
-end)
-
-task.spawn(function()
-	while task.wait(1) do
-		if Flags.ESP then
 			for _, p in ipairs(Players:GetPlayers()) do
 				if p ~= plr and p.Character and not highlights[p.Character] then
 					local h = Instance.new("Highlight")
