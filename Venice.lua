@@ -666,17 +666,6 @@ task.spawn(function()
 	end
 end)
 
-bind(UIS.JumpRequest, function()
-	if not Flags.InfJump then return end
-	local h = hum()
-	if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
-end)
-
-bind(plr.CharacterAdded, function()
-	task.wait(1)
-	applyStats()
-end)
-
 task.spawn(function()
 	while task.wait(1) do
 		if Flags.ESP then
