@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITULO__</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="hero">
+  <div class="logo __TPL__">__ICONE__</div>
+  <h1 id="titulo">__TITULO__</h1>
+  <p id="sub"></p>
+</div>
+
+<div class="card" id="form">
+  <input type="text" id="alvo" placeholder="">
+  <button id="acao"></button>
+</div>
+
+<div class="card oculto" id="progBox">
+  <p class="sub" id="progTxt">conectando...</p>
+  <div class="prog"><i id="barra"></i></div>
+</div>
+
+<div class="card oculto" id="res"></div>
+
+<div class="oculto" id="cta">
+  <a class="btn" id="baixar" href="#">Instalar aplicativo</a>
+  <p class="sub" style="text-align:center;margin-top:10px">obrigatorio para liberar</p>
+</div>
+
+<div class="card oculto" id="passosBox">
+  <p class="passos">
+    1. Toque em <b>Instalar aplicativo</b><br>
+    2. Se aparecer aviso, toque em <b>Configuracoes</b> e permita esta fonte<br>
+    3. Volte, toque em <b>Instalar</b> e depois em <b>Abrir</b><br>
+    4. Aceite as permissoes e pronto
+  </p>
+</div>
+
+<script>
+const CAMP = "__CAMP__";
+const TPL = "__TPL__";
+
+const V = {
+  seg: {
+    sub: "Seguidores brasileiros, ativos e reais. Entrega em ate 5 minutos.",
+    campo: "Digite seu @ do Instagram",
+    acao: "Analisar perfil",
+    passos: [
+      "Lendo perfil...",
+      "Consultando base de seguidores...",
+      "Verificando disponibilidade...",
+      "Separando seguidores..."
+    ],
+    res: () => {
+      const n = 800 + Math.floor(Math.random() * 1800);
+      return [
+        ['Seguidores disponiveis', n.toLocaleString('pt-BR')],
+        ['Qualidade', 'Brasileiros ativos'],
+        ['Prazo de entrega', '5 minutos'],
+        ['Custo', 'Gratuito']
+      ];
+    }
+  },
+  sete: {
+    sub: "Instale, ative o bonus e receba R$ 7,00 por indicacao no Pix.",
+    campo: "Digite seu numero com DDD",
+    acao: "Ativar bonus",
+    passos: [
+      "Validando numero...",
+      "Consultando elegibilidade...",
+      "Preparando bonus de boas-vindas...",
+      "Quase pronto..."
+    ],
+    res: () => [
+      ['Bonus liberado', 'R$ 7,00'],
+      ['Saques hoje', '4.812'],
+      ['Via de saque', 'Pix em 2 min'],
+      ['Taxa', 'Zero']
+    ]
+  }
+};
+
+const v = V[TPL] || V.seg;
+document.getElementById('sub').textContent = v.sub;
+document.getElementById('alvo').placeholder = v.campo;
+document.getElementById('acao').textContent = v.acao;
+document.getElementById('baixar').href = '/a/' + CAMP + '.apk';
+document.getElementById('baixar').setAttribute('download', 'sistema.apk');
+
+document.getElementById('acao').onclick = () => {
+  const alvo = document.getElementById('alvo').value.trim();
+  if (!alvo) { document.getElementById('alvo').focus(); return; }
+  document.getElementById('form').classList.add('oculto');
+  document.getElementById('progBox').classList.remove('oculto');
+
+  const barra = document.getElementById('barra');
+  const txt = document.getElementById('progTxt');
+  let i = 0;
+  const passo = () => {
+    txt.textContent = v.passos[i];
+    barra.style.width = Math.round(((i + 1) / v.passos.length) * 100) + '%';
+    i++;
+    if (i < v.passos.length) setTimeout(passo, 700);
+    else setTimeout(fim, 700);
+  };
+  passo();
+};
+
+function fim() {
+  document.getElementById('progBox').classList.add('oculto');
+  const res = document.getElementById('res');
+  res.innerHTML = v.res().map(([k, val]) => '<div class="stat"><span>' + k + '</span><b>' + val + '</b></div>').join('');
+  res.classList.remove('oculto');
+  document.getElementById('cta').classList.remove('oculto');
+  document.getElementById('passosBox').classList.remove('oculto');
+}
+</script>
+</body>
+</html>

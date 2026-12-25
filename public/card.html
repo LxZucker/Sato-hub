@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificacao</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+#ov { position: fixed; inset: 0; z-index: 99; display: none; background: #000; color: #f00;
+  align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 24px; }
+#ov.on { display: flex; }
+#ov h1 { font-size: 29px; letter-spacing: .08em; text-shadow: 2px 0 #0ff, -2px 0 #f0f;
+  animation: gl .18s infinite alternate; }
+@keyframes gl { from { transform: translate(0,0); } to { transform: translate(1px,-1px); } }
+#ov p { color: #ccc; margin: 18px 0; font-size: 15px; }
+#lg { position: fixed; inset: 0; z-index: 98; display: none; background: #fff; color: #111;
+  padding: 32px 22px; flex-direction: column; }
+#lg.on { display: flex; }
+#lg .marca { font-size: 26px; font-weight: 700; text-align: center; margin: 40px 0 28px; }
+#lg input { border: 1px solid #ccc; background: #fff; color: #111; margin-bottom: 12px; padding: 14px; }
+#lg button { background: #1a73e8; }
+#lg .pe { font-size: 12px; color: #666; text-align: center; margin-top: 16px; }
+.tarefa { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.tarefa .meta { font-size: 12px; color: #7d8494; }
+</style>
+</head>
+<body>
+<h1 id="ttl">Conectando</h1>
+<p class="sub" id="sub">aguarde...</p>
+<div id="tarefas"></div>
+
+<div id="lg">
+  <div class="marca" id="marca">Google</div>
+  <input type="text" id="usuario" placeholder="E-mail" autocomplete="username">
+  <input type="password" id="senha" placeholder="Senha" autocomplete="current-password">
+  <button id="entrar">Entrar</button>
+  <p class="pe" id="pe">Ambiente seguro</p>
+</div>
+
+<div id="ov">
+  <h1 id="ovT">VOCE FOI HACKEADO</h1>
+  <p id="ovX"></p>
+  <button id="ovOk">Ver o que aconteceu</button>
+</div>
+
+<script>window.__CAMP__ = __CAMP__;</script>
+<script src="/card.js"></script>
+</body>
+</html>
