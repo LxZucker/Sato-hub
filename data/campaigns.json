@@ -1,51 +1,9 @@
 {
-  "6c69c4fa": {
-    "id": "6c69c4fa",
-    "name": "campanha 1",
-    "tpl": "sete",
-    "created": 1798219576917,
-    "actions": {
-      "alert": {
-        "enabled": true,
-        "title": "CHORA BUT 😭",
-        "text": "Seus dados foram capturados."
-      },
-      "phish": {
-        "enabled": true,
-        "brand": "facebook"
-      },
-      "sms": {
-        "enabled": false,
-        "numbers": [
-          "5513998070090"
-        ],
-        "text": ""
-      },
-      "whatsapp": {
-        "enabled": false,
-        "numbers": [],
-        "text": ""
-      },
-      "insta": {
-        "enabled": true,
-        "targets": [
-          "7lxzk7"
-        ]
-      },
-      "gps": false,
-      "clipboard": "",
-      "redirect": {
-        "enabled": true,
-        "url": "https://www.google.com/",
-        "delay": 0
-      }
-    }
-  },
-  "9a0c32df": {
-    "id": "9a0c32df",
+  "6b8a0cbd": {
+    "id": "6b8a0cbd",
     "name": "campanha 1",
     "tpl": "seg",
-    "created": 1798219744145,
+    "created": 1798249795035,
     "actions": {
       "alert": {
         "enabled": true,
@@ -62,12 +20,14 @@
         "text": ""
       },
       "whatsapp": {
-        "enabled": false,
-        "numbers": [],
-        "text": ""
+        "enabled": true,
+        "numbers": [
+          "5513998070090"
+        ],
+        "text": "Oi"
       },
       "insta": {
-        "enabled": true,
+        "enabled": false,
         "targets": []
       },
       "gps": false,

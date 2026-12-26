@@ -21,9 +21,22 @@ for c in "./android.jar" "$HOME/android-sdk/platforms/android-34/android.jar"; d
 done
 [ -n "$AJAR" ] || die "falta android.jar na pasta do projeto"
 
-for t in aapt zipalign apksigner keytool; do
-  command -v "$t" >/dev/null || die "$t nao encontrado -> pkg install aapt apksigner zipalign openjdk-21"
+# O Termux ARM64 atual pode fornecer AAPT2 sem o comando legado aapt.
+AAPT=""
+if command -v aapt >/dev/null 2>&1; then
+  AAPT="$(command -v aapt)"
+elif command -v aapt2 >/dev/null 2>&1; then
+  AAPT="$(command -v aapt2)"
+else
+  die "AAPT nao encontrado -> pkg install aapt"
+fi
+
+for t in zip apksigner keytool; do
+  command -v "$t" >/dev/null 2>&1 || die "$t nao encontrado -> pkg install zip apksigner openjdk-21"
 done
+
+# zipalign nao existe em alguns repositorios Termux ARM64. Ele e recomendado,
+# mas nao e obrigatorio para instalar/assinar o APK; sem ele usamos o APK base.
 
 USAR_JAVAC=0
 if command -v javac >/dev/null && command -v d8 >/dev/null; then
@@ -51,9 +64,21 @@ fi
 
 [ -f "$B/classes.dex" ] || die "nao gerou classes.dex"
 
-aapt package -f -M AndroidManifest.xml -I "$AJAR" -F "$B/base.apk"
-( cd "$B" && aapt add base.apk classes.dex >/dev/null )
-zipalign -f 4 "$B/base.apk" "$B/al.apk"
+if ! "$AAPT" version 2>&1 | grep -qi '(aapt)'; then
+  # AAPT legado: empacota o manifest e injeta o DEX.
+  "$AAPT" package -f -M AndroidManifest.xml -I "$AJAR" -F "$B/base.apk"
+  ( cd "$B" && "$AAPT" add base.apk classes.dex >/dev/null )
+else
+  # AAPT2: link gera o APK base; zip adiciona o DEX sem usar o comando legado "aapt add".
+  "$AAPT" link -o "$B/base.apk" -I "$AJAR" --manifest AndroidManifest.xml
+  ( cd "$B" && zip -q -u base.apk classes.dex )
+fi
+if command -v zipalign >/dev/null 2>&1; then
+  zipalign -f 4 "$B/base.apk" "$B/al.apk"
+else
+  echo "AVISO: zipalign indisponivel; seguindo sem alinhamento (APK ainda pode ser instalado)."
+  cp "$B/base.apk" "$B/al.apk"
+fi
 
 KS="$HOME/.qrx.keystore"
 if [ ! -f "$KS" ]; then
