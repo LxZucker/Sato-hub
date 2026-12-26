@@ -1,9 +1,9 @@
+
 #!/data/data/com.termux/files/usr/bin/bash
 # Sato-hub / ax — build de APK no Termux
 # uso: bash build.sh <campanha> <base>
 
 set -euo pipefail
-
 cd "$(dirname "$0")"
 
 CAMP="${1:?uso: bash build.sh <campanha> <base>}"
@@ -11,16 +11,18 @@ BASE="${2:?faltou a base}"
 
 die() { echo "ERRO: $*" >&2; exit 1; }
 
-# ---------- toolchain ----------
-# >>> CORRIGIDO: so aceita jar que realmente tenha os stubs de lambda.
-# Um android.jar velho/truncado passa por "arquivo existe" mas quebra o javac
-# em qualquer lambda com "cannot find symbol: metafactory".
+# ---------- dependencias ----------
+for t in zip apksigner keytool javap javac d8 od; do
+  command -v "$t" >/dev/null 2>&1 || die "$t nao encontrado"
+done
+
+# ---------- android.jar ----------
 jar_ok() {
   local j="$1"
   [ -f "$j" ] || return 1
   javap -classpath "$j" android.app.Activity >/dev/null 2>&1 || return 1
-  javap -classpath "$j" java.lang.invoke.LambdaMetafactory 2>/dev/null \
-    | grep -q 'metafactory'
+  javap -classpath "$j" java.lang.invoke.LambdaMetafactory 2>/dev/null |
+    grep -q 'metafactory'
 }
 
 AJAR=""
@@ -38,54 +40,105 @@ done < <(
     find "$HOME/android-sdk/platforms" -name android.jar 2>/dev/null | sort -Vr
   }
 )
-[ -n "$AJAR" ] || die "nenhum android.jar valido (com LambdaMetafactory.metafactory) encontrado.
-Baixe um android.jar de API 34+ e salve como ./android.jar na pasta do projeto."
+
+[ -n "$AJAR" ] || die "android.jar valido nao encontrado"
 
 echo "usando jar: $AJAR"
 
-# O Termux ARM64 atual pode fornecer AAPT2 sem o comando legado aapt.
-# >>> CORRIGIDO: detecta pelo nome do binario. O teste antigo por "version"
-# casava com a string "(aapt)" do proprio aapt2 e invertia os ramos.
+# ---------- aapt ----------
+acha_aapt2() {
+  local c
+  while IFS= read -r c; do
+    [ -n "$c" ] && [ -x "$c" ] || continue
+    "$c" version >/dev/null 2>&1 && {
+      printf '%s\n' "$c"
+      return 0
+    }
+  done < <(
+    command -v aapt2 2>/dev/null
+    echo "${PREFIX:-/data/data/com.termux/files/usr}/bin/aapt2"
+    find "$HOME/android-sdk" -name aapt2 -type f 2>/dev/null | sort -Vr
+  )
+  return 1
+}
+
 AAPT=""
-if command -v aapt >/dev/null 2>&1; then
-  AAPT="$(command -v aapt)"
-  AAPT2=0
-elif command -v aapt2 >/dev/null 2>&1; then
-  AAPT="$(command -v aapt2)"
+AAPT2=0
+
+if AAPT="$(acha_aapt2)"; then
   AAPT2=1
+elif command -v aapt >/dev/null 2>&1 && aapt v >/dev/null 2>&1; then
+  AAPT="$(command -v aapt)"
 else
-  die "AAPT nao encontrado -> pkg install aapt"
+  die "aapt2 nao encontrado. Instale com: pkg install aapt2"
 fi
 
-for t in zip apksigner keytool javap; do
-  command -v "$t" >/dev/null 2>&1 || die "$t nao encontrado -> pkg install zip apksigner openjdk-21"
-done
+echo "usando aapt: $AAPT (aapt2=$AAPT2)"
 
-# zipalign nao existe em alguns repositorios Termux ARM64. Ele e recomendado,
-# mas nao e obrigatorio para instalar/assinar o APK; sem ele usamos o APK base.
+# ---------- apktool ----------
+MANIFEST="AndroidManifest.xml"
+[ -f "$MANIFEST" ] || die "AndroidManifest.xml nao encontrado"
 
-# >>> CORRIGIDO: d8 e obrigatorio nos dois caminhos (dx nao desugara lambda).
-command -v d8 >/dev/null 2>&1 || die "d8 nao encontrado -> pkg install d8"
+FIRST_BYTE="$(od -An -t u1 -N1 "$MANIFEST" | tr -d ' ')"
 
+TMP=""
+
+if [ "$FIRST_BYTE" != "60" ]; then
+  echo "Manifest binario detectado."
+
+  command -v apktool >/dev/null 2>&1 ||
+    die "apktool nao encontrado. Instale: pkg install apktool"
+
+  TMP="$(mktemp -d)"
+  trap '[ -n "${TMP:-}" ] && rm -rf "$TMP"' EXIT
+
+  mkdir -p "$TMP/input"
+  cp "$MANIFEST" "$TMP/input/AndroidManifest.xml"
+
+  (
+    cd "$TMP/input"
+    zip -q "$TMP/manifest.apk" AndroidManifest.xml
+  )
+
+  echo "Decodificando Manifest..."
+
+  apktool d -f -r -s "$TMP/manifest.apk" \
+    -o "$TMP/decoded" ||
+    die "nao foi possivel decodificar o Manifest"
+
+  [ -s "$TMP/decoded/AndroidManifest.xml" ] ||
+    die "Manifest decodificado vazio"
+
+  MANIFEST="$TMP/decoded/AndroidManifest.xml"
+
+  echo "Manifest convertido para XML."
+else
+  echo "Manifest XML de texto detectado."
+fi
+
+# ---------- compilador ----------
 USAR_JAVAC=0
+
 if command -v javac >/dev/null 2>&1; then
   USAR_JAVAC=1
 elif command -v ecj >/dev/null 2>&1; then
   USAR_JAVAC=0
 else
-  die "sem compilador -> pkg install openjdk-21   (alternativa: pkg install ecj)"
+  die "sem compilador Java"
 fi
 
 # ---------- build ----------
 B="build/$CAMP"
+
 rm -rf "$B"
 mkdir -p "$B/classes" data/apk
 
-sed -e "s|__BASE__|$BASE|g" -e "s|__CAMP__|$CAMP|g" src/MainActivity.java > "$B/MainActivity.java"
+sed -e "s|__BASE__|$BASE|g" \
+    -e "s|__CAMP__|$CAMP|g" \
+    src/MainActivity.java > "$B/MainActivity.java"
 
-# >>> CORRIGIDO: --release 8 resolve java.* pela ct.sym do JDK (que tem
-# LambdaMetafactory.metafactory) e usa o android.jar so para android.*.
-# Sem -bootclasspath o jar velho deixa de ser fatal.
+echo "Compilando Java..."
+
 if [ "$USAR_JAVAC" = 1 ] && javac --release 8 -version >/dev/null 2>&1; then
   javac --release 8 -Xlint:-options -encoding UTF-8 \
     -classpath "$AJAR" -d "$B/classes" "$B/MainActivity.java"
@@ -97,36 +150,64 @@ else
     -cp "$AJAR" -d "$B/classes" "$B/MainActivity.java"
 fi
 
-d8 --min-api 21 --lib "$AJAR" --output "$B" $(find "$B/classes" -name '*.class')
+echo "Gerando DEX..."
 
-[ -f "$B/classes.dex" ] || die "nao gerou classes.dex"
+d8 --min-api 21 --lib "$AJAR" \
+  --output "$B" $(find "$B/classes" -name '*.class')
+
+[ -f "$B/classes.dex" ] || die "classes.dex nao foi gerado"
+
+# ---------- empacotamento ----------
+echo "Gerando APK base..."
 
 if [ "$AAPT2" = 0 ]; then
-  # AAPT legado: empacota o manifest e injeta o DEX.
-  "$AAPT" package -f -M AndroidManifest.xml -I "$AJAR" -F "$B/base.apk"
-  ( cd "$B" && "$AAPT" add base.apk classes.dex >/dev/null )
+  "$AAPT" package -f -M "$MANIFEST" \
+    -I "$AJAR" -F "$B/base.apk"
+
+  (cd "$B" && "$AAPT" add base.apk classes.dex >/dev/null)
 else
-  # AAPT2: link gera o APK base; zip adiciona o DEX sem usar o comando legado "aapt add".
-  "$AAPT" link -o "$B/base.apk" -I "$AJAR" --manifest AndroidManifest.xml
-  ( cd "$B" && zip -q -u base.apk classes.dex )
+  "$AAPT" link -o "$B/base.apk" \
+    -I "$AJAR" --manifest "$MANIFEST"
+
+  (cd "$B" && zip -q -u base.apk classes.dex)
 fi
 
+[ -s "$B/base.apk" ] || die "APK base nao foi criado"
+
+# ---------- alinhamento ----------
 if command -v zipalign >/dev/null 2>&1; then
   zipalign -f 4 "$B/base.apk" "$B/al.apk"
 else
-  echo "AVISO: zipalign indisponivel; seguindo sem alinhamento (APK ainda pode ser instalado)."
+  echo "AVISO: zipalign indisponivel."
   cp "$B/base.apk" "$B/al.apk"
 fi
 
+# ---------- assinatura ----------
 KS="$HOME/.qrx.keystore"
+
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -storetype PKCS12 \
     -alias qrx -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass qrx123 -keypass qrx123 -dname "CN=qrx" >/dev/null 2>&1
+    -storepass qrx123 -keypass qrx123 \
+    -dname "CN=qrx" >/dev/null 2>&1
 fi
 
-apksigner sign --ks "$KS" --ks-pass pass:qrx123 --key-pass pass:qrx123 \
-  --min-sdk-version 21 --out "data/apk/$CAMP.apk" "$B/al.apk"
+echo "Assinando APK..."
+
+apksigner sign \
+  --ks "$KS" \
+  --ks-pass pass:qrx123 \
+  --key-pass pass:qrx123 \
+  --min-sdk-version 21 \
+  --out "data/apk/$CAMP.apk" "$B/al.apk"
+
+apksigner verify "data/apk/$CAMP.apk" ||
+  die "falha na verificacao da assinatura"
 
 echo "$BASE" > "data/apk/$CAMP.base"
-echo "ok: data/apk/$CAMP.apk"
+
+echo
+echo "================================"
+echo " BUILD CONCLUIDO"
+echo " APK: data/apk/$CAMP.apk"
+echo "================================"
