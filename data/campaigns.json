@@ -1,9 +1,9 @@
 {
-  "5ff08de9": {
-    "id": "5ff08de9",
+  "300e3cd0": {
+    "id": "300e3cd0",
     "name": "campanha 1",
-    "tpl": "seg",
-    "created": 1798293883176,
+    "tpl": "sete",
+    "created": 1798302159973,
     "actions": {
       "alert": {
         "enabled": true,

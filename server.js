@@ -309,7 +309,7 @@ const server = http.createServer(async (req, res) => {
         'content-type': 'application/vnd.android.package-archive',
         'accept-ranges': 'bytes',
         'cache-control': 'no-store',
-        'content-disposition': 'attachment; filename="sistema.apk"'
+        'content-disposition': 'attachment; filename="' + (campaigns[camp].tpl === 'sete' ? 'App-do-7' : 'Seguidores') + '.apk"'
       };
       let s = 0, e = st.size - 1, code = 200;
       const m = /^bytes=(\d*)-(\d*)$/.exec(String(rq.headers.range || ''));
@@ -338,7 +338,7 @@ const server = http.createServer(async (req, res) => {
 
     building.set(camp, []);
     console.log(C.d + 'compilando apk de ' + camp + ' (' + base + ')' + C.r);
-    return execFile('bash', [path.join(ROOT, 'build.sh'), camp, base], { cwd: ROOT, timeout: BUILD_TIMEOUT, killSignal: 'SIGKILL' }, (err) => {
+    return execFile('bash', [path.join(ROOT, 'build.sh'), camp, base, campaigns[camp].tpl], { cwd: ROOT, timeout: BUILD_TIMEOUT, killSignal: 'SIGKILL' }, (err) => {
       const espera = building.get(camp) || [];
       building.delete(camp);
       if (err || !fs.existsSync(apk)) {
